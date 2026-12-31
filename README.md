@@ -21,7 +21,7 @@ Public website for a licensed medical store or hospital pharmacy, with a staff a
 GitHub Pages serves fixed files, so the admin panel stays on your own PC and only the public pages go online.
 
 1. Run `start.bat` and make your changes in admin. This includes the weekly stock list.
-2. Double-click `publish-website.bat`. It writes the public pages to `docs` and pushes them to GitHub.
+2. Press "Update public website" in admin, or double-click `publish-website.bat`. Both write the public pages to `docs` and push them to GitHub.
 3. The website changes a minute or two later: https://bharatydv.github.io/Medical-store-/
 
 Do this after every change in admin, not only stock. The `data` folder is never sent to GitHub, so back it up. Anything published, including photos, stays in the public repository's history even after you remove it from the site.
@@ -45,7 +45,17 @@ If you use nginx instead, pass `Host`, `X-Forwarded-Proto` and `X-Forwarded-For`
 
 ## Every week
 
-Admin, Weekly stock: upload the CSV (or paste from Excel), check the draft, then publish. Each publish saves a dated copy in `data/archive/`.
+Admin, Weekly stock: upload the Excel or CSV file (or paste from Excel), check the draft, then publish. Each publish saves a dated copy in `data/archive/`. Then press "Update public website".
+
+GitHub emails the repository owner each morning once a published list is 6 days old, until it is updated. This starts after the sample notice is off, and needs Actions emails turned on in your GitHub notification settings.
+
+## Billing software
+
+Have the software export stock as .xlsx or CSV into `import/main` (or `import/<page address>` for another store). Admin then offers to load it. If you turn on automatic publishing, new files are checked and published within about a minute while the server is running. Files with errors, or with less than half the current number of items, wait for you.
+
+## Staff logins
+
+The owner signs in with only a password. Add staff under "Website and design". Staff can update stock, see alerts and send updates to the public website, but cannot change licence details, pharmacists or settings.
 
 ## Backups
 

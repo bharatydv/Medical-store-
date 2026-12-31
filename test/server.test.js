@@ -22,6 +22,15 @@ test('sign-in limit is per visitor, backup is written, sample data is not marked
   for (let i = 0; i < 10; i++) await post('/api/login', { password: 'bad' }, '6.6.6.6');
   assert.match((await (await post('/api/login', { password: 'correct-password' }, '6.6.6.6')).json()).error, /Too many/);
   assert.equal((await post('/api/login', { password: 'correct-password' }, '2.2.2.2')).status, 200);
+  const owner = set.headers.get('set-cookie').split(';')[0];
+  assert.equal((await post('/api/admin/addUser', { name: 'Asha', password: 'staff-password' }, '1.1.1.1', owner)).status, 200);
+  const staff = (await post('/api/login', { name: 'asha', password: 'staff-password' }, '3.3.3.3')).headers.get('set-cookie').split(';')[0];
+  for (const u of ['store', 'settings', 'addUser', 'removeUser', 'deleteStore', 'photo', 'addStore']) assert.equal((await post('/api/admin/' + u, { id: 'main' }, '3.3.3.3', staff)).status, 403, u);
+  assert.equal((await post('/api/admin/publish', { id: 'main', rows: [{ name: 'Sample item', manufacturer: 'Sample Pharma', qty: 1 }], show: { batch: true } }, '3.3.3.3', staff)).status, 200);
+  const seen = await (await post('/api/admin/state', {}, '3.3.3.3', staff)).json();
+  assert.equal(seen.stores[0].log[0].by, 'Asha'); assert.equal(seen.stores[0].show.batch, false); assert.deepEqual(seen.users, []); assert.equal(seen.auth, undefined);
+  await post('/api/admin/removeUser', { name: 'Asha' }, '1.1.1.1', owner);
+  assert.equal((await post('/api/admin/state', {}, '3.3.3.3', staff)).status, 401);
   const st = await (await post('/api/admin/state', {}, '1.1.1.1', set.headers.get('set-cookie').split(';')[0])).json();
   assert.ok(fs.existsSync(path.join(dir, 'backups', st.backup.last, 'db.json')));
   for (const l of ['Registered pharmacy name', 'Drug licence numbers', 'Phone, email and opening hours', 'Real stock list published']) assert.equal(st.stores[0].checklist.find(c => c.label === l).ok, false, l);

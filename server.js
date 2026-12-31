@@ -2,8 +2,10 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const QRCode = require('qrcode');
 const S = require('./lib/store'), stock = require('./lib/stock'), views = require('./lib/views');
 const backup = require('./lib/backup'), { visitor } = require('./lib/visitor');
+const alerts = require('./lib/alerts'), live = require('./lib/live'), auto = require('./lib/auto');
 S.load();
 backup.start();
+auto.start();
 
 const PORT = process.env.PORT || 3000;
 const MIME = { '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -17,9 +19,11 @@ const setupCode = crypto.randomInt(1e7, 1e8).toString();
 
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const setPassword = pw => { const salt = crypto.randomBytes(16).toString('hex'); S.db.auth = { salt, hash: hash(pw, salt) }; S.save(); };
+const lock = pw => { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: hash(pw, salt) }; };
+const opens = (pw, l) => !!l && same(hash(pw, l.salt), l.hash);
+const setPassword = pw => { S.db.auth = lock(pw); S.save(); };
 const token = req => (req.headers.cookie || '').match(/(?:^|; )sid=([a-f0-9]{64})/)?.[1];
-const authed = req => (sessions.get(token(req)) || 0) > Date.now();
+const authed = req => { const s = sessions.get(token(req)); return s && s.exp > Date.now() ? s : null; };
 
 function send(res, code, body, type = 'text/html; charset=utf-8', extra = {}) {
   res.writeHead(code, { ...HEAD, 'Content-Type': type, 'Cache-Control': 'no-cache', ...extra });
@@ -38,10 +42,10 @@ function body(req) {
   });
 }
 
-function login(req, res) {
-  for (const [k, t] of sessions) if (t < Date.now()) sessions.delete(k);
+function login(req, res, name = '') {
+  for (const [k, s] of sessions) if (s.exp < Date.now()) sessions.delete(k);
   const id = crypto.randomBytes(32).toString('hex');
-  sessions.set(id, Date.now() + SESSION);
+  sessions.set(id, { exp: Date.now() + SESSION, name, owner: !name });
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
   json(res, 200, { ok: true }, { 'Set-Cookie': `sid=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION / 1000}${secure}` });
 }
@@ -54,12 +58,31 @@ const find = id => { const s = S.db.stores.find(x => x.id === id); if (!s) throw
 const str = (v, n = 300) => String(v ?? '').trim().slice(0, n);
 const date = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
 
+const time = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '';
+function whatsapp(v) {
+  let n = str(v, 40).replace(/\D/g, '').replace(/^0+/, '');
+  if (n.length === 10) n = '91' + n;
+  if (n && (n.length < 11 || n.length > 15)) throw new Bad('Enter the WhatsApp number with 10 digits, or with the country code');
+  return n;
+}
+// Staff may keep stock up to date. Everything else is for the owner.
+const STAFF = new Set(['state', 'parse', 'file', 'importFile', 'check', 'publish', 'goLive', 'password']);
+const PUBLIC = new Set(['store', 'addStore', 'deleteStore', 'settings', 'publish']);
+const publishedBefore = () => !!S.db.changedAt && S.db.changedAt > (live.last() || '');
+
 const api = {
-  state: () => ({ backup: backup.status, settings: S.db.settings, stores: S.db.stores.map(s => ({ ...s, checklist: S.checklist(s, S.db.settings), age: S.ageDays(s) })) }),
+  state: (b, me) => ({ me: { name: me.name, owner: me.owner }, users: me.owner ? S.db.users.map(u => u.name) : [], live: { available: live.available(), last: live.last(), stale: publishedBefore() }, backup: backup.status, settings: S.db.settings, stores: S.db.stores.map(s => ({ ...s, checklist: S.checklist(s, S.db.settings), age: S.ageDays(s), alerts: alerts.all(s), importFolder: auto.folder(s), waiting: auto.newest(s)?.file || '' })) }),
   store(b) {
     const s = find(b.id), d = b.data || {};
     if (!str(d.name)) throw new Bad('Enter the pharmacy name');
     for (const k of ['name', 'authority', 'holder', 'holderAddress', 'address', 'phone', 'email', 'hours']) s[k] = str(d[k]);
+    s.whatsapp = whatsapp(d.whatsapp);
+    s.week = Array.from({ length: 7 }, (_, i) => { const w = d.week?.[i] || {}; return { open: time(w.open), close: time(w.close), closed: !!w.closed }; });
+    s.holidays = (d.holidays || []).slice(0, 60).map(h => ({ date: date(h.date), reason: str(h.reason, 100) })).filter(h => h.date).sort((a, b) => a.date.localeCompare(b.date));
+    s.notices = (d.notices || []).slice(0, 10).map(n => ({ text: str(n.text, 400), hi: str(n.hi, 400), until: date(n.until), urgent: !!n.urgent })).filter(n => n.text);
+    s.minDefault = str(d.minDefault) === '' || !(+d.minDefault >= 0) ? null : +d.minDefault;
+    s.autoImport = !!d.autoImport;
+    if (!s.autoImport) s.importError = '';
     s.type = d.type === 'hospital' ? 'hospital' : 'retail';
     s.sample = !!d.sample;
     s.licences = (d.licences || []).slice(0, 10).map(l => ({ form: str(l.form, 40), number: str(l.number, 80), issued: date(l.issued), validTill: date(l.validTill) }));
@@ -91,14 +114,35 @@ const api = {
     S.db.settings = { siteUrl: u, design: [1, 2, 3].includes(+b.design) ? +b.design : 1, previewBar: !!b.previewBar };
     S.save();
   },
-  parse: b => stock.parse(str(b.text, 12e6), find(b.id).type === 'hospital'),
+  parse: b => { const s = find(b.id); return stock.withMin(s, stock.parse(str(b.text, 12e6), s.type === 'hospital')); },
+  file: b => { const s = find(b.id); return stock.withMin(s, stock.parseFile(Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64'), s.type === 'hospital')); },
+  importFile(b) {
+    const s = find(b.id), f = auto.newest(s);
+    if (!f) throw new Bad('There is no new file in the import folder');
+    return { ...auto.read(s, f), ms: f.ms };
+  },
+  async goLive() { try { return await live.run(); } catch (e) { throw new Bad(e.message); } },
+  addUser(b) {
+    const name = str(b.name, 40);
+    if (!/^[\p{L}\p{M}\d ._-]{2,40}$/u.test(name) || /^owner$/i.test(name)) throw new Bad('Enter a name of 2 to 40 letters or numbers, other than "owner"');
+    if (S.db.users.some(u => u.name.toLowerCase() === name.toLowerCase())) throw new Bad('That name is already used');
+    if (str(b.password).length < 10) throw new Bad('Use at least 10 characters for the password');
+    S.db.users.push({ name, ...lock(str(b.password)) });
+    S.save();
+  },
+  removeUser(b) {
+    S.db.users = S.db.users.filter(u => u.name !== b.name);
+    for (const [k, s] of sessions) if (s.name === b.name) sessions.delete(k);
+    S.save();
+  },
   check: b => stock.clean([].concat(b.rows || []), find(b.id).type === 'hospital'),
-  publish(b) {
+  publish(b, me) {
     const s = find(b.id), r = stock.clean([].concat(b.rows || []), s.type === 'hospital');
     if (r.errors.length) throw new Bad(r.errors.slice(0, 5).join('. '));
     if (!r.rows.length) throw new Bad('Add at least one item before publishing');
-    if (b.show) for (const k of ['qty', 'batch', 'expiry', 'mrp']) s.show[k] = !!b.show[k];
-    S.publish(s, r.rows, str(b.note, 120));
+    if (b.show && me.owner) for (const k of ['qty', 'batch', 'expiry', 'mrp']) s.show[k] = !!b.show[k];
+    if (Number.isFinite(b.ms)) { s.importedMs = b.ms; s.importError = ''; }
+    S.publish(s, r.rows, str(b.note, 120), me.name || 'Owner');
   },
   photo(b) {
     const buf = Buffer.from(String(b.data || '').replace(/^data:[^,]*,/, ''), 'base64');
@@ -111,11 +155,14 @@ const api = {
     fs.writeFileSync(path.join(S.DIR, 'photos', name), buf);
     return { photo: name };
   },
-  password(b) {
-    if (!same(hash(str(b.old), S.db.auth.salt), S.db.auth.hash)) throw new Bad('The current password is wrong');
+  password(b, me) {
+    const user = me.owner ? null : S.db.users.find(u => u.name === me.name);
+    if (!opens(str(b.old), user || S.db.auth)) throw new Bad('The current password is wrong');
     if (str(b.next).length < 10) throw new Bad('Use at least 10 characters');
-    setPassword(str(b.next));
-    sessions.clear();
+    if (!user) { setPassword(str(b.next)); sessions.clear(); return; }
+    Object.assign(user, lock(str(b.next)));
+    S.save();
+    for (const [k, s] of sessions) if (s.name === me.name) sessions.delete(k);
   },
 };
 
@@ -140,14 +187,20 @@ async function handle(req, res) {
     }
     if (p === '/api/login') {
       throttle(who);
-      if (!S.db.auth || !same(hash(str(b.password), S.db.auth.salt), S.db.auth.hash)) { wrong(); throw new Bad('Wrong password'); }
-      return login(req, res);
+      const name = str(b.name, 40), user = /^(owner)?$/i.test(name) ? null : S.db.users.find(u => u.name.toLowerCase() === name.toLowerCase());
+      const ok = /^(owner)?$/i.test(name) ? opens(str(b.password), S.db.auth) : opens(str(b.password), user);
+      if (!ok) { wrong(); throw new Bad('Wrong name or password'); }
+      return login(req, res, user ? user.name : '');
     }
-    if (!authed(req)) return json(res, 401, { error: 'Please sign in again' });
+    const me = authed(req);
+    if (!me) return json(res, 401, { error: 'Please sign in again' });
     if (p === '/api/logout') { sessions.delete(token(req)); return json(res, 200, { ok: true }); }
     const name = p.replace('/api/admin/', '');
     if (!p.startsWith('/api/admin/') || !Object.hasOwn(api, name)) return json(res, 404, { error: 'Not found' });
-    return json(res, 200, api[name](b) || { ok: true });
+    if (!me.owner && !STAFF.has(name)) return json(res, 403, { error: 'Only the owner can change this' });
+    const out = await api[name](b, me);
+    if (PUBLIC.has(name)) { S.db.changedAt = new Date().toISOString(); S.save(); }
+    return json(res, 200, out || { ok: true });
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
 
@@ -158,13 +211,15 @@ async function handle(req, res) {
     if (m?.[2]) {
       return send(res, 200, stock.csv(s.stock, stock.publicCols(s)), 'text/csv; charset=utf-8', { 'Content-Disposition': `attachment; filename="${s.id}-stock-${(s.updatedAt || '').slice(0, 10)}.csv"` });
     }
-    return send(res, 200, views.page(s, S.db, q, authed(req)));
+    return send(res, 200, views.page(s, S.db, q, !!authed(req)));
   }
   if (p === '/admin') return send(res, 200, authed(req) ? views.admin() : views.login(!S.db.auth), undefined, { 'Cache-Control': 'no-store' });
   if (p.startsWith('/admin/')) {
     if (!authed(req)) return send(res, 302, '', undefined, { Location: '/admin' });
     const s = find(q.get('store'));
     if (p === '/admin/poster') return send(res, 200, views.poster(s, storeUrl(req, s), await QRCode.toString(storeUrl(req, s), { type: 'svg', errorCorrectionLevel: 'Q', margin: 4 })));
+    if (p === '/admin/report') return send(res, 200, views.report(s));
+    if (p === '/admin/reorder') return send(res, 200, views.reorder(s, alerts.all(s).low));
     if (p === '/admin/qr.svg') return send(res, 200, await QRCode.toString(storeUrl(req, s), { type: 'svg', errorCorrectionLevel: 'Q', margin: 4 }), 'image/svg+xml');
     if (p === '/admin/template.csv') return send(res, 200, stock.csv(s.stock.slice(0, 2)), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="stock-template.csv"' });
     if (p === '/admin/archive') {
