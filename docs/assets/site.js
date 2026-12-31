@@ -1,5 +1,35 @@
 {
   document.documentElement.classList.add("js");
+  // Opening status, worked out in India time whatever the visitor's clock says.
+  const ist = () => new Date(Date.now() + 198e5), iso = d => d.toISOString().slice(0, 10);
+  const status = () => {
+    const now = ist(), date = iso(now), soon = iso(new Date(+now + 14 * 864e5));
+    for (const n of document.querySelectorAll('[data-until]')) n.hidden = !!n.dataset.until && n.dataset.until < date;
+    for (const n of document.querySelectorAll('[data-holiday]')) n.hidden = n.dataset.holiday < date || n.dataset.holiday > soon;
+    const box = document.querySelector('.open');
+    if (box) {
+      const week = JSON.parse(box.dataset.week), off = JSON.parse(box.dataset.holidays), mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
+      const at = now.getUTCHours() * 60 + now.getUTCMinutes();
+      const clock = t => { const h = +t.slice(0, 2); return `${h % 12 || 12}${t.slice(2)} ${h < 12 ? 'am' : 'pm'}`; };
+      const day = n => { const d = new Date(+now + n * 864e5), w = week[d.getUTCDay()], shut = w.closed || off.includes(iso(d)); return { shut, known: shut || (w.open && w.close), open: w.open, close: w.close, name: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()] }; };
+      const t = day(0), y = day(-1), runs = d => d.known && !d.shut;
+      let text = '', yes = false;
+      // A shop open past midnight is still on yesterday's hours.
+      if (runs(y) && mins(y.close) < mins(y.open) && at < mins(y.close)) { yes = true; text = `Open now, closes at ${clock(y.close)}`; }
+      else if (runs(t) && t.open === t.close) { yes = true; text = 'Open now, 24 hours'; }
+      else if (runs(t) && at >= mins(t.open) && (at < mins(t.close) || mins(t.close) < mins(t.open))) { yes = true; text = `Open now, closes at ${clock(t.close)}`; }
+      else if (t.known) {
+        text = 'Closed now';
+        if (runs(t) && at < mins(t.open)) text += `, opens today at ${clock(t.open)}`;
+        else for (let n = 1; n < 7; n++) { const d = day(n); if (!d.known) break; if (!d.shut) { text += `, opens ${n === 1 ? 'tomorrow' : d.name} at ${clock(d.open)}`; break; } }
+      }
+      if (box.dataset.now !== text) { box.dataset.now = text; box.textContent = text; }
+      box.classList.toggle('yes', yes); box.hidden = !text;
+    }
+    const strip = document.querySelector('.info');
+    if (strip) strip.hidden = ![...strip.querySelectorAll('p')].some(p => !p.hidden);
+  };
+  status(); setInterval(status, 30000);
   // Live search. Without JavaScript the same forms work as normal page loads.
   const swap = async (kind, url, scroll) => {
     const box = document.querySelector(`[data-results="${kind}"]`);
