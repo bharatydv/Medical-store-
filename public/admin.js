@@ -18,9 +18,9 @@
 
   if ($('#app')) {
     let me = { owner: true };
-    const TABS = [['checklist', 'Checklist'], ['alerts', 'Alerts'], ['details', 'Pharmacy and licence'], ['pharmacists', 'Pharmacists'], ['stock', 'Weekly stock'], ['notices', 'Hours and notices'], ['poster', 'Counter QR'], ['website', 'Website and design']];
-    const COLS = [['name', 'Brand name'], ['generic', 'Generic name'], ['manufacturer', 'Manufacturer'], ['type', 'Type'], ['status', 'Status'], ['qty', 'Quantity'], ['batch', 'Batch'], ['expiry', 'Expiry (YYYY-MM)'], ['mrp', 'MRP'], ['ptr', 'PTR'], ['ptc', 'PTC'], ['min', 'Minimum']];
-    const OPTS = { type: ['Medicine', 'Medical device', 'Nutraceutical'], status: ['Available', 'Low stock', 'Out of stock'] };
+    const TABS = [['checklist', 'Checklist'], ['alerts', 'Alerts'], ['details', 'Pharmacy and licence'], ['pharmacists', 'Pharmacists'], ['stock', 'Weekly stock'], ['notices', 'Hours and notices'], ['more', 'Services and help'], ['poster', 'Counter QR'], ['website', 'Website and design']];
+    const COLS = [['name', 'Brand name'], ['generic', 'Generic name'], ['manufacturer', 'Manufacturer'], ['type', 'Type'], ['status', 'Status'], ['qty', 'Quantity'], ['batch', 'Batch'], ['expiry', 'Expiry (YYYY-MM)'], ['mrp', 'MRP'], ['ptr', 'PTR'], ['ptc', 'PTC'], ['min', 'Minimum'], ['rx', 'Schedule'], ['jan', 'Low-cost generic']];
+    const OPTS = { rx: ['', 'H', 'H1', 'X'], jan: ['', 'Yes'], type: ['Medicine', 'Medical device', 'Nutraceutical'], status: ['Available', 'Low stock', 'Out of stock'] };
     let st, id, tab = 'checklist', s, dirty = false, rows = [], msgs = null, fileMs = null, find = '', shown = 50;
     const when = v => new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
     const toast = (t, bad) => { const n = $('#toast'); n.textContent = t; n.className = 'on' + (bad ? ' bad' : ''); clearTimeout(toast.t); toast.t = setTimeout(() => { n.className = ''; }, bad ? 7000 : 3500); };
@@ -58,14 +58,18 @@
         ${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="day"><b>${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}</b>${field('Opens', `week.${d}.open`, s.week[d].open, { type: 'time' })}${field('Closes', `week.${d}.close`, s.week[d].close, { type: 'time' })}${check('Closed', `week.${d}.closed`, s.week[d].closed)}</div>`).join('')}<button data-a="copyDay">Copy Monday to every day</button></fieldset>
         <fieldset><h3>Holidays</h3><p>Shown from 14 days before.</p>${s.holidays.map((h, i) => `<div class="row">${field('Date', `holidays.${i}.date`, h.date, { type: 'date' })}${field('Reason', `holidays.${i}.reason`, h.reason)}<button data-a="del" data-l="holidays" data-i="${i}">Remove</button></div>`).join('')}<button data-a="addHoliday">Add a holiday</button></fieldset>
         <fieldset><h3>Notices</h3><p>For health camps, recall alerts and other news. They appear at the top of the website.</p>${s.notices.map((n, i) => `<div class="note"><div class="grid">${field('Notice', `notices.${i}.text`, n.text, { area: 2 })}${field('Same notice in Hindi (optional)', `notices.${i}.hi`, n.hi, { area: 2 })}${field('Hide after (optional)', `notices.${i}.until`, n.until, { type: 'date' })}</div>${check('Urgent, show in red', `notices.${i}.urgent`, n.urgent)}<button data-a="del" data-l="notices" data-i="${i}">Remove notice</button></div>`).join('')}<button data-a="addNotice">Add a notice</button></fieldset>${bar()}`,
+      more: () => `<h2>Services and help</h2><p>Anything left empty stays hidden on the website.</p>
+        <fieldset><h3>Services</h3>${field('One service on each line', 'services', s.services, { area: 5, hint: 'For example: BP check. List only services you are permitted to offer.' })}</fieldset>
+        <fieldset><h3>Shop photos</h3><p>Up to 6, such as the shop front and counter. Avoid showing customers or prescriptions.</p>${s.shopPhotos.map((p, i) => `<div class="ph"><div class="pic"><img src="/photos/${esc(p.photo)}" alt="Shop photo ${i + 1}"></div>${field('Caption', `shopPhotos.${i}.caption`, p.caption)}<button data-a="del" data-l="shopPhotos" data-i="${i}">Remove</button></div>`).join('')}${s.shopPhotos.length < 6 ? '<label>Add a photo<input type="file" accept="image/jpeg,image/png,image/webp" id="shopPhoto"></label>' : ''}</fieldset>
+        <fieldset><h3>Help and complaints</h3><div class="grid">${field('Contact person at your store', 'helpName', s.helpName)}${field('Phone for complaints', 'helpPhone', s.helpPhone, { type: 'tel' })}${field('Email for complaints', 'helpEmail', s.helpEmail, { type: 'email' })}${field('Name of the official helpline', 'officialName', s.officialName, { hint: 'For example: FSDA helpline' })}${field('Official helpline number', 'officialPhone', s.officialPhone, { type: 'tel', hint: 'Get the current number from your Drug Inspector.' })}</div></fieldset>${bar()}`,
       pharmacists: () => `<h2>Registered pharmacists</h2><p>Update this the same day a pharmacist changes. Ask each pharmacist before publishing their photo.</p>
-        ${s.pharmacists.map((p, i) => `<fieldset><div class="ph"><div class="pic">${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="Current photo">` : '<span>No photo</span>'}</div><label>Photograph<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="${i}"><small>Clear, recent, face visible. JPG, PNG or WebP under 5 MB.</small></label></div>
+        ${s.pharmacists.map((p, i) => `<fieldset><div class="ph"><div class="pic">${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="Current photo">` : '<span>No photo</span>'}</div><label>Photograph<input type="file" accept="image/jpeg,image/png,image/webp" data-photo="${i}"><small>Clear, recent, face visible. JPG, PNG or WebP.</small></label></div>
         <div class="grid">${field('Full name', `pharmacists.${i}.name`, p.name)}${field('Registration number', `pharmacists.${i}.reg`, p.reg)}${field('Registered with', `pharmacists.${i}.council`, p.council)}${field('Qualification', `pharmacists.${i}.qualification`, p.qualification)}${field('Shift', `pharmacists.${i}.shift`, p.shift)}</div>${check('Currently appointed for duty', `pharmacists.${i}.onDuty`, p.onDuty)}<button data-a="del" data-l="pharmacists" data-i="${i}">Remove pharmacist</button></fieldset>`).join('')}<button data-a="addPharmacist">Add a pharmacist</button>${bar()}`,
       stock: () => `<h2>Weekly stock</h2><p>${s.updatedAt ? `Last published ${when(s.updatedAt)}. Publish again by ${when(Date.parse(s.updatedAt) + 7 * 864e5)}.` : 'Nothing published yet.'}</p>
         <fieldset><h3>1. Bring in your list</h3><p>Upload an Excel (.xlsx) or CSV file, or copy the cells and paste them below. It needs a row of headings. This replaces the draft below, not the public list. <a href="/admin/template.csv?store=${id}">Download a template</a></p>
         ${s.waiting ? `<p class="warn">New file from your billing software: <b>${esc(s.waiting)}</b> <button data-a="importFile">Load it into the draft</button></p>` : ''}${s.importError ? `<p class="errs">Automatic import stopped. ${esc(s.importError)}</p>` : ''}<label>Excel or CSV file<input type="file" id="file" accept=".xlsx,.csv,.txt,.tsv,text/csv"></label><label>Or paste from Excel<textarea id="paste" rows="3"></textarea></label><button data-a="paste">Use pasted rows</button></fieldset>
         <div id="msgs">${notes()}</div>
-        <fieldset><h3>2. Check the draft</h3><div class="row"><label>Find an item<input type="search" id="find" value="${esc(find)}"></label><button data-a="addRow">Add an item</button></div><div id="grid">${grid()}</div></fieldset>
+        <fieldset><h3>2. Check the draft</h3><p>Choose schedule H, H1 or X to show "Prescription needed" on the website. Labels and minimums are remembered by medicine name for your next upload.</p><div class="row"><label>Find an item<input type="search" id="find" value="${esc(find)}"></label><button data-a="addRow">Add an item</button></div><div id="grid">${grid()}</div></fieldset>
         <fieldset><h3>3. Publish</h3><p>This puts the list on the website, sets the "Last updated" date to now and saves a dated copy. If nothing changed this week, check the shelves and publish the same list again.</p>${st.live.available ? '<p>Then press <b>Update public website</b> at the top. The public site does not change until you do.</p>' : ''}<label>Note for your own records (optional)<input id="note" maxlength="120"></label>${bar('Publish stock list', 'publish')}</fieldset>
         ${me.owner ? `<fieldset><h3>Billing software</h3><p>Set Marg, Tally or other software to export stock as Excel or CSV into this folder:</p><p><code>${esc(s.importFolder)}</code></p>${check('Publish new files automatically. Each file is checked first. If it has errors, or far fewer items than now, it waits for you.', 'autoImport', s.autoImport)}<button data-a="saveShow">Save</button></fieldset>
         <fieldset><h3>Columns shown to the public</h3>${check('Quantity', 'show.qty', s.show.qty)}${check('Batch number', 'show.batch', s.show.batch)}${check('Expiry', 'show.expiry', s.show.expiry)}${check('MRP', 'show.mrp', s.show.mrp)}<button data-a="saveShow">Save columns</button></fieldset>` : passwordBox()}
@@ -99,6 +103,14 @@
       <div class="body"><nav>${TABS.filter(([k]) => me.owner || k === 'stock' || k === 'alerts').map(([k, l]) => `<button data-tab="${k}"${k === tab ? ' aria-current="page"' : ''}>${l}${k === 'alerts' && s.alerts.expiry.length + s.alerts.low.length + s.alerts.licences.length ? ` (${s.alerts.expiry.length + s.alerts.low.length + s.alerts.licences.length})` : ''}</button>`).join('')}</nav><main>${st.live.stale && st.live.available ? '<p class="warn">Your latest changes are not on the public website yet. Press <b>Update public website</b>.</p>' : ''}${s.alerts.licences.map(l => `<p class="errs"><b>${esc(l.form)} licence ${l.days < 0 ? 'has passed its validity date' : `ends in ${l.days} days`}.</b> Renew it, then enter the new date.</p>`).join('')}${s.age !== null && s.age >= 6 ? `<p class="errs"><b>${s.age >= 7 ? 'Weekly stock update is overdue.' : 'Weekly stock update is due tomorrow.'}</b> Last published ${s.age} days ago.</p>` : ''}${V[tab]()}</main></div>`;
     };
     const dataUrl = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+    // Shrinks the photo, which also removes any location the phone saved in it.
+    const picture = async f => {
+      let b; try { b = await createImageBitmap(f); } catch { throw new Error('Use a JPG, PNG or WebP photo'); }
+      const k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85);
+    };
     const saveStore = async () => { await post('/api/admin/store', { id, data: s }); await refresh(); toast('Saved'); };
     const take = async r => {
       if (r.rows.length) { rows = r.rows; fileMs = r.ms ?? null; dirty = true; }
@@ -128,7 +140,7 @@
       addNotice() { s.notices.push({ text: '', hi: '', until: '', urgent: false }); dirty = true; draw(); },
       async addUser() { if (!safe()) return; await post('/api/admin/addUser', { name: $('#userName').value, password: $('#userPass').value }); await refresh(); toast('Staff login added'); },
       async removeUser(b) { const name = st.users[b.dataset.i]; if (!safe() || !confirm(`Remove the login for ${name}?`)) return; await post('/api/admin/removeUser', { name }); await refresh(); toast('Staff login removed'); },
-      addRow() { rows.unshift({ name: '', generic: '', manufacturer: '', type: 'Medicine', status: 'Available', qty: '', batch: '', expiry: '', mrp: '', ptr: '', ptc: '', min: '' }); find = $('#find').value = ''; $('#grid').innerHTML = grid(); mark(); $('#grid input').focus(); },
+      addRow() { rows.unshift({ name: '', generic: '', manufacturer: '', type: 'Medicine', status: 'Available', qty: '', batch: '', expiry: '', mrp: '', ptr: '', ptc: '', min: '', rx: '', jan: '' }); find = $('#find').value = ''; $('#grid').innerHTML = grid(); mark(); $('#grid input').focus(); },
       delRow(b) { rows.splice(+b.dataset.i, 1); $('#grid').innerHTML = grid(); mark(); },
       more() { shown += 50; $('#grid').innerHTML = grid(); },
       del(b) { if (!confirm('Remove this entry?')) return; s[b.dataset.l].splice(+b.dataset.i, 1); dirty = true; draw(); },
@@ -163,8 +175,11 @@
           if (n.files[0].size > 8.5e6) throw new Error('That file is too large (limit 8 MB)');
           await take(await post('/api/admin/file', { id, data: await dataUrl(n.files[0]) }));
         }
+        if (n.id === 'shopPhoto' && n.files[0]) {
+          s.shopPhotos.push({ photo: (await post('/api/admin/photo', { data: await picture(n.files[0]) })).photo, caption: '' }); dirty = true; draw(); toast('Photo added. Save changes to keep it.');
+        }
         if (n.dataset.photo && n.files[0]) {
-          const data = await dataUrl(n.files[0]);
+          const data = await picture(n.files[0]);
           s.pharmacists[n.dataset.photo].photo = (await post('/api/admin/photo', { data })).photo; dirty = true; draw(); toast('Photo added. Save changes to publish it.');
         }
       } catch (x) { toast(x.message, true); }

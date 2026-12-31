@@ -77,6 +77,9 @@ const api = {
     if (!str(d.name)) throw new Bad('Enter the pharmacy name');
     for (const k of ['name', 'authority', 'holder', 'holderAddress', 'address', 'phone', 'email', 'hours']) s[k] = str(d[k]);
     s.whatsapp = whatsapp(d.whatsapp);
+    for (const k of ['helpName', 'helpPhone', 'helpEmail', 'officialName', 'officialPhone']) s[k] = str(d[k], 120);
+    s.services = str(d.services, 1500);
+    s.shopPhotos = (d.shopPhotos || []).slice(0, 6).map(p => ({ photo: String(p.photo), caption: str(p.caption, 120) })).filter(p => /^[a-f0-9]+\.(jpg|png|webp)$/.test(p.photo));
     s.week = Array.from({ length: 7 }, (_, i) => { const w = d.week?.[i] || {}; return { open: time(w.open), close: time(w.close), closed: !!w.closed }; });
     s.holidays = (d.holidays || []).slice(0, 60).map(h => ({ date: date(h.date), reason: str(h.reason, 100) })).filter(h => h.date).sort((a, b) => a.date.localeCompare(b.date));
     s.notices = (d.notices || []).slice(0, 10).map(n => ({ text: str(n.text, 400), hi: str(n.hi, 400), until: date(n.until), urgent: !!n.urgent })).filter(n => n.text);

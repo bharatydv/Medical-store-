@@ -21,7 +21,7 @@ S.db.stores.forEach((s, i) => {
   if (!i) write('index.html', links(html, './'));
   write(`s/${s.id}/index.html`, links(html, '../../'));
   write(`s/${s.id}/stock.csv`, stock.csv(s.stock, stock.publicCols(s)));
-  for (const p of s.pharmacists) if (p.photo) write(`photos/${p.photo}`, fs.readFileSync(path.join(S.DIR, 'photos', p.photo)));
+  for (const p of [...s.pharmacists, ...s.shopPhotos]) if (p.photo) write(`photos/${p.photo}`, fs.readFileSync(path.join(S.DIR, 'photos', p.photo)));
 });
 // Read by the weekly reminder in .github/workflows.
 write('status.json', JSON.stringify(S.db.stores.map(s => ({ id: s.id, sample: s.sample, updatedAt: s.updatedAt }))));

@@ -53,3 +53,13 @@ test('automatic import publishes good files and holds bad ones', async () => {
   const n = s.log.length; await auto.tick(); assert.equal(s.log.length, n);
   put('b.csv', 'Name,Qty\nBad,abc', 60000); await auto.tick(); assert.match(s.importError, /b\.csv.*not a number/); assert.equal(s.stock[0].name, 'Auto item');
 });
+test('shows labels, services and help only when filled in', () => {
+  const s = S.db.stores[1], page = () => views.page(s, S.db, new URLSearchParams(), false, true);
+  assert.doesNotMatch(page(), /class="tag|id="services"|id="help"|id="photos"/); assert.match(page(), /id="privacy"/);
+  const r = stock.parse('Name,Schedule,Low-cost generic\nA,Sch. H1,yes\nB,G,no');
+  assert.deepEqual(r.rows.map(x => [x.rx, x.jan]), [['H1', 'Yes'], ['', '']]); assert.equal(r.warnings.length, 1);
+  s.stock = r.rows; s.services = 'BP <check>\n\nSugar test'; s.officialPhone = '1800 000 000';
+  assert.equal(page().match(/Prescription needed/g).length, 2); // stock and price tables
+  assert.match(page(), /<li>BP &lt;check&gt;<\/li><li>Sugar test<\/li>/); assert.match(page(), /tel:1800000000/);
+  assert.equal(stock.withMin(s, stock.parse('Name,Qty\na,4')).rows[0].rx, 'H1');
+});

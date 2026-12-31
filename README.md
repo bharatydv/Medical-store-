@@ -49,6 +49,10 @@ Admin, Weekly stock: upload the Excel or CSV file (or paste from Excel), check t
 
 GitHub emails the repository owner each morning once a published list is 6 days old, until it is updated. This starts after the sample notice is off, and needs Actions emails turned on in your GitHub notification settings.
 
+## Labels, services and help
+
+In the stock draft, choose schedule H, H1 or X to show "Prescription needed", and mark low-cost generics. Uploaded files can have "Schedule" and "Low-cost generic" columns. Services, shop photos and complaint contacts are under "Services and help". Empty parts stay hidden.
+
 ## Billing software
 
 Have the software export stock as .xlsx or CSV into `import/main` (or `import/<page address>` for another store). Admin then offers to load it. If you turn on automatic publishing, new files are checked and published within about a minute while the server is running. Files with errors, or with less than half the current number of items, wait for you.
