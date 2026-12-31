@@ -1,0 +1,15 @@
+/* Shopfront: painted Indian pharmacy, marigold and teal */
+:root{--title:'Baloo 2',system-ui,sans-serif;--body:Mukta,system-ui,sans-serif;--ink:#14292b;--soft:#4c6063;--link:#0d5c63;--focus:#d62f1f;--accent:#d62f1f;--btn:#0d5c63;--rule:#d5dedd;--th:#e8f0ef;--bar:#0d5c63;--barink:#fff;--r:8px}
+.hero{background:linear-gradient(#ffd577,#f6ab35);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;align-items:center}
+.say{padding-block:36px}h1{font-size:clamp(38px,5vw,60px);line-height:1}.kind{font-weight:600;font-size:18px;margin-bottom:8px}.where{margin-top:14px;max-width:38ch}
+.art{align-self:end;padding-top:20px}.art svg{width:100%;overflow:visible}.say{position:relative;z-index:1}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 18px}.btn{background:#0d5c63;color:#fff;text-decoration:none;font-weight:600;padding:13px 20px;border-radius:8px}.btn.alt{background:#fff;color:#0d5c63}
+section{padding-block:clamp(40px,6vw,76px)}section>.wrap{padding-block:0}
+.tint{background:#fff6e0;--th:#ffe5ab;--rule:#ead9b4}
+.teal{background:#0d5c63;color:#fff;--ink:#fff;--soft:#c2dedf;--rule:#3c7f85;--focus:#ffd577}.teal h2{margin-bottom:28px}.teal .none{color:#ffd577}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:36px}.photo img,.photo svg{border-radius:8px}
+#licence h2{margin-bottom:20px}#licence dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:36px}
+.sun{background:#f9bd4f;--rule:#d18f23;--soft:#5a3c05;--link:#0a474d}.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:40px 64px}.duo h2{margin-bottom:16px}
+footer{background:#063b40;color:#e6f1f1}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr);gap:0}.say{padding-bottom:0}}

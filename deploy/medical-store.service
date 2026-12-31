@@ -1,0 +1,22 @@
+[Unit]
+Description=Medical store website
+After=network.target
+
+[Service]
+User=medstore
+WorkingDirectory=/opt/medical-store
+ExecStart=/usr/bin/env node server.js
+Environment=HOST=127.0.0.1 PORT=3000
+Environment=DATA_DIR=/var/lib/medical-store/data BACKUP_DIR=/var/lib/medical-store/backups
+StateDirectory=medical-store
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

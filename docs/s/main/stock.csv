@@ -1,0 +1,16 @@
+﻿Brand name,Generic name,Manufacturer,Type,Status,Quantity,Expiry,MRP
+Febrelo 650,Paracetamol 650 mg tablet,Sample Pharma A,Medicine,Available,240,2028-03,30
+Cetrivo 10,Cetirizine 10 mg tablet,Sample Pharma B,Medicine,Available,180,2028-06,20
+Pantavel 40,Pantoprazole 40 mg tablet,Sample Pharma A,Medicine,Available,95,2028-01,110
+Amoxira 500,Amoxicillin 500 mg capsule,Sample Pharma C,Medicine,Available,60,2027-11,95
+Glucomet SR 500,Metformin 500 mg SR tablet,Sample Pharma B,Medicine,Available,310,2028-08,42
+Amlovia 5,Amlodipine 5 mg tablet,Sample Pharma C,Medicine,Low stock,12,2028-02,28
+Rehydra ORS,Oral rehydration salts 21.8 g,Sample Pharma A,Medicine,Available,150,2028-10,22
+Azithrel 500,Azithromycin 500 mg tablet,Sample Pharma B,Medicine,Out of stock,0,2027-12,120
+Salbuva inhaler,Salbutamol 100 mcg inhaler,Sample Pharma C,Medicine,Available,24,2028-05,160
+Insuva R,Human insulin 40 IU/ml,Sample Pharma A,Medicine,Low stock,9,2027-10,165
+SteriSyringe 5 ml,Disposable syringe 5 ml,Sample Devices,Medical device,Available,400,2030-01,10
+CannuSafe 20G,IV cannula 20G,Sample Devices,Medical device,Available,130,2029-09,85
+SoftGauze 10 x 10,Sterile gauze swab,Sample Devices,Medical device,Available,75,2029-04,40
+CalciVita D3,Calcium with vitamin D3 tablet,Sample Nutrition,Nutraceutical,Available,88,2028-04,140
+ProteNourish 200 g,Protein supplement powder,Sample Nutrition,Nutraceutical,Available,18,2027-12,320
