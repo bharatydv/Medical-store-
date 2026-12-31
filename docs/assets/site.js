@@ -1,5 +1,10 @@
 {
   document.documentElement.classList.add("js");
+  const size = document.querySelector('.size');
+  const big = on => { document.body.classList.toggle('large-text', on); size.setAttribute('aria-pressed', on); };
+  size.hidden = false;
+  try { big(localStorage.getItem('big') === '1'); } catch { /* storage is blocked */ }
+  size.onclick = () => { const on = !document.body.classList.contains('large-text'); big(on); try { localStorage.setItem('big', on ? '1' : ''); } catch { /* storage is blocked */ } };
   // Opening status, worked out in India time whatever the visitor's clock says.
   const ist = () => new Date(Date.now() + 198e5), iso = d => d.toISOString().slice(0, 10);
   const status = () => {
